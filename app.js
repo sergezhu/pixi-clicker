@@ -6,7 +6,7 @@ class ClickerGame {
     this.app = null;
     this.clickCount = 0;
     this.baseScale = 1.0;
-    this.maxScale = 2.5;
+    this.maxScale = 5.0;
     this.currentScale = 1.0;
     this.isTapping = false;
     this.backgroundColors = [
@@ -59,34 +59,23 @@ class ClickerGame {
   }
 
   createClickableImage() {
-    // Create a simple graphics object as the clickable image (a star shape)
+    // Container for the image
     this.clickableImage = new PIXI.Container();
 
-    // Create a star shape using polygon points
-    const star = new PIXI.Graphics();
-    const color = 0xffd700;
-    const centerColor = 0xffa500;
+    // Create sprite from the image
+    const texture = PIXI.Texture.from("src/images/pic1.png");
+    this.imageSprite = new PIXI.Sprite(texture);
 
-    // Draw star using polygon points
-    const starPoints = this.createStarPoints(0, 0, 5, 80, 40);
-    star.beginFill(color);
-    star.drawPolygon(starPoints);
-    star.endFill();
+    // Center the anchor point
+    this.imageSprite.anchor.set(0.5);
 
-    // Inner circle
-    star.beginFill(centerColor);
-    star.drawCircle(0, 0, 25);
-    star.endFill();
+    // Set sprite scale to 0.01 (will be scaled by container)
+    this.imageSprite.scale.set(0.5);
 
-    this.clickableImage.addChild(star);
+    this.clickableImage.addChild(this.imageSprite);
 
-    // Add glow effect
-    const glow = new PIXI.Graphics();
-    const glowPoints = this.createStarPoints(0, 0, 5, 100, 50);
-    glow.beginFill(0xffffff, 0.3);
-    glow.drawPolygon(glowPoints);
-    glow.endFill();
-    this.clickableImage.addChildAt(glow, 0);
+    // Set initial container scale
+    this.clickableImage.scale.set(1.0);
 
     // Position in center
     this.clickableImage.x = this.app.screen.width / 2;
@@ -95,7 +84,7 @@ class ClickerGame {
     this.app.stage.addChild(this.clickableImage);
   }
 
-  createStarPoints(cx, cy, points, outerRadius, innerRadius) {
+  /* createStarPoints(cx, cy, points, outerRadius, innerRadius) {
     const step = Math.PI / points;
     const results = [];
 
@@ -107,10 +96,10 @@ class ClickerGame {
     }
 
     return results;
-  }
+  } */
 
   createCTAText() {
-    this.ctaText = new PIXI.Text("Тапай по экрану! Вырасти звезду!", {
+    this.ctaText = new PIXI.Text("Тапай по экрану! Вырасти тыкву!", {
       fontFamily: "Arial, sans-serif",
       fontSize: 24,
       fill: 0xffffff,
@@ -165,6 +154,21 @@ class ClickerGame {
     this.isTapping = true;
     this.clickCount++;
 
+    // Cancel any pending shrink timer
+    if (this.shrinkTimerId) {
+      clearTimeout(this.shrinkTimerId);
+      this.shrinkTimerId = null;
+    }
+
+    // Increase target scale by percentage (10% increase from base)
+    const scaleIncreasePercent = 0.15;
+    this.targetScale = this.currentScale * (1 + scaleIncreasePercent);
+
+    // Clamp to max scale
+    if (this.targetScale > this.maxScale) {
+      this.targetScale = this.maxScale;
+    }
+
     // Update counter with animation
     this.counterText.text = `Кликов: ${this.clickCount}`;
     this.counterTargetScale = 1.3;
@@ -179,6 +183,14 @@ class ClickerGame {
 
   onTapEnd() {
     this.isTapping = false;
+
+    // Start shrink timer - wait 2 seconds before shrinking
+    if (!this.shrinkTimerId) {
+      this.shrinkTimerId = setTimeout(() => {
+        this.shrinkTimerId = null;
+        // Shrink animation will be handled in gameLoop
+      }, 2000);
+    }
   }
 
   onResize() {
@@ -200,19 +212,39 @@ class ClickerGame {
   }
 
   gameLoop(delta) {
-    // Handle scale animation for clickable image
+    // Handle scale animation for clickable image container
+    const isShrinking =
+      !this.isTapping &&
+      this.shrinkTimerId === null &&
+      this.currentScale > this.baseScale;
+
     if (this.isTapping) {
-      // Increase scale
-      this.currentScale += (this.maxScale - this.currentScale) * 0.15 * delta;
+      // Smooth increase animation to target scale
+      const scaleSpeed = 0.15;
+      this.currentScale +=
+        (this.targetScale - this.currentScale) * scaleSpeed * delta;
+    } else if (isShrinking) {
+      // Smooth decrease animation back to base
+      const shrinkSpeed = 0.1;
+      this.currentScale +=
+        (this.baseScale - this.currentScale) * shrinkSpeed * delta;
+
+      // Clamp to base scale when close enough
+      if (Math.abs(this.currentScale - this.baseScale) < 0.01) {
+        this.currentScale = this.baseScale;
+      }
+    } else if (!this.isTapping && this.currentScale > this.baseScale) {
+      // Waiting for shrink timer - keep current scale
     } else {
-      // Decrease scale back to base
-      this.currentScale += (this.baseScale - this.currentScale) * 0.1 * delta;
+      // Reset to base scale when not tapping and timer not running
+      this.currentScale = this.baseScale;
+      this.targetScale = this.baseScale;
     }
 
     this.clickableImage.scale.set(this.currentScale);
 
     // Add slight rotation for visual effect
-    this.clickableImage.rotation += 0.01 * delta;
+    // this.clickableImage.rotation += 0.01 * delta;
 
     // Counter text animation
     this.counterCurrentScale +=
