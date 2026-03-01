@@ -22,7 +22,7 @@ class ClickerGame {
     this.init();
   }
 
-  init() {
+  async init() {
     this.app = new PIXI.Application({
       resizeTo: window,
       backgroundColor: 0x000000, // Temporary, will be replaced by image
@@ -31,16 +31,33 @@ class ClickerGame {
       autoDensity: true,
     });
 
-    //globalThis.__PIXI_APP__ = app;
-    //globalThis.__PIXI_STAGE__ = stage;
-    //globalThis.__PIXI_RENDERER__ = renderer;
-
     document.body.appendChild(this.app.view);
 
+    // Загружаем ВСЕ ресурсы заранее (асинхронно)
+    await this.preloadAssets();
+
+    // После загрузки создаём все объекты
     this.createBackground();
+    this.createTreeImages();
+    this.createAnimatedImage();
+    this.createCTAText();
+    this.createCounterText();
 
     this.setupEventListeners();
     this.app.ticker.add(this.gameLoop.bind(this));
+  }
+
+  // Предзагрузка всех ресурсов через PIXI.Assets
+  async preloadAssets() {
+    const imageUrls = {
+      bg: "src/images/bg.jpg",
+      tree: "src/images/tree.png",
+      pic1: "src/images/pic1.png",
+    };
+
+    // Загружаем все текстуры заранее
+    await PIXI.Assets.load([imageUrls.bg, imageUrls.tree, imageUrls.pic1]);
+    console.log("All assets loaded!");
   }
 
   // Elastic easing function
@@ -63,26 +80,9 @@ class ClickerGame {
     this.root = new PIXI.Container();
     this.app.stage.addChild(this.root);
 
-    // Create sprite from background image
+    // Текстура уже загружена через preloadAssets, поэтому она сразу доступна
     const bgTexture = PIXI.Texture.from("src/images/bg.jpg");
-
-    // Check if texture is already loaded
-    if (bgTexture.valid) {
-      this.setupBackground(bgTexture);
-      this.createTreeImages();
-      this.createAnimatedImage();
-      this.createCTAText();
-      this.createCounterText();
-    } else {
-      // Wait for texture to load
-      bgTexture.once("update", () => {
-        this.setupBackground(bgTexture);
-        this.createTreeImages();
-        this.createAnimatedImage();
-        this.createCTAText();
-        this.createCounterText();
-      });
-    }
+    this.setupBackground(bgTexture);
   }
 
   setupBackground(bgTexture) {
@@ -137,15 +137,9 @@ class ClickerGame {
   }
 
   createTreeImages() {
+    // Текстура уже загружена
     const treeTexture = PIXI.Texture.from("src/images/tree.png");
-
-    if (treeTexture.valid) {
-      this.setupTreeSprites(treeTexture);
-    } else {
-      treeTexture.once("update", () => {
-        this.setupTreeSprites(treeTexture);
-      });
-    }
+    this.setupTreeSprites(treeTexture);
   }
 
   setupTreeSprites(treeTexture) {
@@ -182,17 +176,9 @@ class ClickerGame {
   }
 
   createAnimatedImage() {
-    // Create sprite from the image
+    // Текстура уже загружена
     const texture = PIXI.Texture.from("src/images/pic1.png");
-
-    if (texture.valid) {
-      this.setupAnimatedImage(texture);
-    } else {
-      // Wait for texture to load
-      texture.once("update", () => {
-        this.setupAnimatedImage(texture);
-      });
-    }
+    this.setupAnimatedImage(texture);
   }
 
   setupAnimatedImage(texture) {
@@ -207,7 +193,7 @@ class ClickerGame {
     // Position will be set in updatePositions based on background
     this.updateAnimatedImagePosition();
 
-    this.root.addChild(this.clickableImage);
+    this.root.addChild(this.animatedImageSprite);
   }
 
   updateAnimatedImagePosition() {
@@ -229,6 +215,7 @@ class ClickerGame {
     this.ctaText.anchor.set(0.5);
     this.updateCTATextPosition();
 
+    //this.app.stage.addChild(this.ctaText);
     this.root.addChild(this.ctaText);
   }
 
@@ -250,6 +237,7 @@ class ClickerGame {
     this.counterText.anchor.set(0.5);
     this.updateCounterTextPosition();
 
+    //this.app.stage.addChild(this.counterText);
     this.root.addChild(this.counterText);
 
     // Target scale for animation
