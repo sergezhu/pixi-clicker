@@ -31,14 +31,13 @@ class ClickerGame {
       autoDensity: true,
     });
 
+    //globalThis.__PIXI_APP__ = app;
+    //globalThis.__PIXI_STAGE__ = stage;
+    //globalThis.__PIXI_RENDERER__ = renderer;
+
     document.body.appendChild(this.app.view);
 
     this.createBackground();
-    this.createTreeImages();
-    this.createAnimatedImage();
-
-    this.createCTAText();
-    this.createCounterText();
 
     this.setupEventListeners();
     this.app.ticker.add(this.gameLoop.bind(this));
@@ -70,10 +69,18 @@ class ClickerGame {
     // Check if texture is already loaded
     if (bgTexture.valid) {
       this.setupBackground(bgTexture);
+      this.createTreeImages();
+      this.createAnimatedImage();
+      this.createCTAText();
+      this.createCounterText();
     } else {
       // Wait for texture to load
       bgTexture.once("update", () => {
         this.setupBackground(bgTexture);
+        this.createTreeImages();
+        this.createAnimatedImage();
+        this.createCTAText();
+        this.createCounterText();
       });
     }
   }
@@ -220,11 +227,14 @@ class ClickerGame {
     });
 
     this.ctaText.anchor.set(0.5);
-    // Position relative to background container (screen center)
-    this.ctaText.x = 0;
-    this.ctaText.y = -this.app.screen.height * 0.35;
+    this.updateCTATextPosition();
 
     this.root.addChild(this.ctaText);
+  }
+
+  updateCTATextPosition() {
+    this.ctaText.x = 0;
+    this.ctaText.y = -this.app.screen.height * 0.15;
   }
 
   createCounterText() {
@@ -238,15 +248,18 @@ class ClickerGame {
     });
 
     this.counterText.anchor.set(0.5);
-    // Position relative to background container (screen center)
-    this.counterText.x = 0;
-    this.counterText.y = this.app.screen.height * 0.35;
+    this.updateCounterTextPosition();
 
     this.root.addChild(this.counterText);
 
     // Target scale for animation
     this.counterTargetScale = 1.0;
     this.counterCurrentScale = 1.0;
+  }
+
+  updateCounterTextPosition() {
+    this.counterText.x = 0;
+    this.counterText.y = this.app.screen.height * 0.15;
   }
 
   setupEventListeners() {
@@ -313,6 +326,8 @@ class ClickerGame {
     // Reposition elements based on background bounds
     this.updateAnimatedImagePosition();
     this.updateTreePositions();
+    this.updateCTATextPosition();
+    this.updateCounterTextPosition();
 
     // Update text positions relative to new screen size
     this.ctaText.y = -this.app.screen.height * 0.35;
