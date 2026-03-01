@@ -1,5 +1,4 @@
 // Pixi Clicker Game
-// Using PixiJS v7 for rendering
 
 class ClickerGame {
   constructor() {
@@ -9,15 +8,6 @@ class ClickerGame {
     this.maxScale = 5.0;
     this.currentScale = 1.0;
     this.isTapping = false;
-    this.backgroundColors = [
-      0x1a1a2e, // Dark blue
-      0x16213e, // Navy
-      0x0f3460, // Deep blue
-      0x1a1a2e, // Dark blue
-      0x2d132c, // Dark purple
-      0x1f1f1f, // Dark gray
-    ];
-    this.currentBgIndex = 0;
 
     this.init();
   }
@@ -25,7 +15,7 @@ class ClickerGame {
   init() {
     this.app = new PIXI.Application({
       resizeTo: window,
-      backgroundColor: this.backgroundColors[0],
+      backgroundColor: 0x000000, // Temporary, will be replaced by image
       antialias: true,
       resolution: window.devicePixelRatio || 1,
       autoDensity: true,
@@ -34,7 +24,13 @@ class ClickerGame {
     document.body.appendChild(this.app.view);
 
     this.createBackground();
+
+    this.createTreeImages();
+    this.updateTreePositions();
+
     this.createClickableImage();
+    this.updateClickableImagePosition();
+
     this.createCTAText();
     this.createCounterText();
 
@@ -42,20 +38,124 @@ class ClickerGame {
     this.app.ticker.add(this.gameLoop.bind(this));
   }
 
-  createBackground() {
-    this.background = new PIXI.Graphics();
-    this.updateBackground();
-    this.app.stage.addChild(this.background);
+  // Elastic easing function
+  elasticEaseOut(t) {
+    const p = 0.3;
+    return (
+      Math.pow(2, -10 * t) * Math.sin(((t - p / 4) * (2 * Math.PI)) / p) + 1
+    );
   }
 
-  updateBackground() {
-    const width = this.app.screen.width;
-    const height = this.app.screen.height;
+  createBackground() {
+    // Create container for background FIRST (needed by child elements)
+    this.root = new PIXI.Container();
+    this.app.stage.addChild(this.root);
 
-    this.background.clear();
-    this.background.beginFill(this.backgroundColors[this.currentBgIndex]);
-    this.background.drawRect(0, 0, width, height);
-    this.background.endFill();
+    // Create sprite from background image
+    const bgTexture = PIXI.Texture.from("src/images/bg.jpg");
+
+    // Check if texture is already loaded
+    if (bgTexture.valid) {
+      this.setupBackground(bgTexture);
+    } else {
+      // Wait for texture to load
+      bgTexture.once("update", () => {
+        this.setupBackground(bgTexture);
+      });
+    }
+  }
+
+  setupBackground(bgTexture) {
+    console.log(
+      "Texture loaded, dimensions:",
+      bgTexture.width,
+      bgTexture.height,
+    );
+
+    this.backgroundSprite = new PIXI.Sprite(bgTexture);
+
+    // Set anchor to center for proper centering
+    this.backgroundSprite.anchor.set(0.5);
+    this.backgroundSprite.y = 0;
+
+    this.root.addChild(this.backgroundSprite);
+
+    // Scale to cover the screen while maintaining aspect ratio
+    this.scaleBackgroundToCover();
+  }
+
+  scaleBackgroundToCover() {
+    const screenWidth = this.app.screen.width;
+    const screenHeight = this.app.screen.height;
+
+    const bgWidth = this.backgroundSprite.width;
+    const bgHeight = this.backgroundSprite.height;
+
+    const heightScale = screenHeight / bgHeight;
+    const widthScale = screenWidth / bgWidth;
+
+    //const screenRatio = screenWidth / screenHeight;
+    //const bgRatio = bgWidth / bgHeight;
+
+    let scale;
+    scale = Math.max(heightScale, widthScale);
+
+    console.log(
+      " screenWidth:" + screenWidth,
+      " screenHeight:" + screenHeight,
+      " bgWidth:" + bgWidth,
+      " bgHeight:" + bgHeight,
+      " scale:" + scale,
+    );
+
+    // Scale the container
+    this.root.scale.set(scale);
+
+    // Position container at screen center
+    this.root.x = screenWidth / 2;
+    this.root.y = screenHeight / 2;
+  }
+
+  /* getBackgroundBounds() {
+    const scale = this.root.scale.x;
+    const bgWidth = this.root.width * scale;
+    const bgHeight = this.root.height * scale;
+
+    return {
+      x: this.root.x - bgWidth / 2,
+      y: this.root.y - bgHeight / 2,
+      width: bgWidth,
+      height: bgHeight,
+      centerX: this.root.x,
+      centerY: this.root.y,
+    };
+  } */
+
+  createTreeImages() {
+    // Left tree
+    const leftTreeTexture = PIXI.Texture.from("src/images/tree.png");
+    this.leftTreeSprite = new PIXI.Sprite(leftTreeTexture);
+    this.leftTreeSprite.anchor.set(0.5, 0.5);
+    this.leftTreeSprite.scale.set(0.04);
+    this.root.addChild(this.leftTreeSprite);
+
+    // Right tree
+    const rightTreeTexture = PIXI.Texture.from("src/images/tree.png");
+    this.rightTreeSprite = new PIXI.Sprite(rightTreeTexture);
+    this.rightTreeSprite.anchor.set(0.5, 0.5);
+    this.rightTreeSprite.scale.set(0.04);
+    this.root.addChild(this.rightTreeSprite);
+  }
+
+  updateTreePositions() {
+    // Position relative to background container (which is at screen center)
+    const treeOffset = 0; // Distance from center
+
+    this.leftTreeSprite.x = -treeOffset;
+    this.leftTreeSprite.y = 0;
+
+    this.rightTreeSprite.x = treeOffset;
+    this.rightTreeSprite.y = 0;
   }
 
   createClickableImage() {
@@ -66,22 +166,22 @@ class ClickerGame {
     const texture = PIXI.Texture.from("src/images/pic1.png");
     this.imageSprite = new PIXI.Sprite(texture);
 
-    // Center the anchor point
     this.imageSprite.anchor.set(0.5);
-
-    // Set sprite scale to 0.01 (will be scaled by container)
     this.imageSprite.scale.set(0.5);
 
     this.clickableImage.addChild(this.imageSprite);
-
-    // Set initial container scale
     this.clickableImage.scale.set(1.0);
 
-    // Position in center
-    this.clickableImage.x = this.app.screen.width / 2;
-    this.clickableImage.y = this.app.screen.height / 2;
+    // Position will be set in updatePositions based on background
+    this.updateClickableImagePosition();
 
-    this.app.stage.addChild(this.clickableImage);
+    this.root.addChild(this.clickableImage);
+  }
+
+  updateClickableImagePosition() {
+    // Position relative to background container (which is at screen center)
+    this.clickableImage.x = 0;
+    this.clickableImage.y = 0;
   }
 
   /* createStarPoints(cx, cy, points, outerRadius, innerRadius) {
@@ -109,10 +209,11 @@ class ClickerGame {
     });
 
     this.ctaText.anchor.set(0.5);
-    this.ctaText.x = this.app.screen.width / 2;
-    this.ctaText.y = this.app.screen.height * 0.15;
+    // Position relative to background container (screen center)
+    this.ctaText.x = 0;
+    this.ctaText.y = -this.app.screen.height * 0.35;
 
-    this.app.stage.addChild(this.ctaText);
+    this.root.addChild(this.ctaText);
   }
 
   createCounterText() {
@@ -126,10 +227,11 @@ class ClickerGame {
     });
 
     this.counterText.anchor.set(0.5);
-    this.counterText.x = this.app.screen.width / 2;
-    this.counterText.y = this.app.screen.height * 0.85;
+    // Position relative to background container (screen center)
+    this.counterText.x = 0;
+    this.counterText.y = this.app.screen.height * 0.35;
 
-    this.app.stage.addChild(this.counterText);
+    this.root.addChild(this.counterText);
 
     // Target scale for animation
     this.counterTargetScale = 1.0;
@@ -146,8 +248,16 @@ class ClickerGame {
     this.app.stage.on("pointerupoutside", this.onTapEnd.bind(this));
     this.app.stage.on("pointercancel", this.onTapEnd.bind(this));
 
-    // Window resize
     window.addEventListener("resize", this.onResize.bind(this));
+    window.addEventListener("orientationchange", this.onResize.bind(this));
+
+    if (window.matchMedia) {
+      const mediaQuery = window.matchMedia("(orientation: portrait)");
+      mediaQuery.addEventListener("change", () => {
+        // Delay to allow the viewport to settle
+        setTimeout(() => this.onResize(), 100);
+      });
+    }
   }
 
   onTapStart(event) {
@@ -172,13 +282,6 @@ class ClickerGame {
     // Update counter with animation
     this.counterText.text = `Кликов: ${this.clickCount}`;
     this.counterTargetScale = 1.3;
-
-    // Change background every 10 clicks
-    if (this.clickCount % 10 === 0) {
-      this.currentBgIndex =
-        (this.currentBgIndex + 1) % this.backgroundColors.length;
-      this.updateBackground();
-    }
   }
 
   onTapEnd() {
@@ -197,32 +300,47 @@ class ClickerGame {
     // Update hit area
     this.app.stage.hitArea = this.app.screen;
 
-    // Reposition elements
-    this.clickableImage.x = this.app.screen.width / 2;
-    this.clickableImage.y = this.app.screen.height / 2;
+    // Scale background to cover
+    this.scaleBackgroundToCover();
 
-    this.ctaText.x = this.app.screen.width / 2;
-    this.ctaText.y = this.app.screen.height * 0.15;
+    // Reposition elements based on background bounds
+    this.updateClickableImagePosition();
+    this.updateTreePositions();
 
-    this.counterText.x = this.app.screen.width / 2;
-    this.counterText.y = this.app.screen.height * 0.85;
-
-    // Update background
-    this.updateBackground();
+    // Update text positions relative to new screen size
+    this.ctaText.y = -this.app.screen.height * 0.35;
+    this.counterText.y = this.app.screen.height * 0.35;
   }
 
   gameLoop(delta) {
-    // Handle scale animation for clickable image container
+    // Handle scale animation for clickable image container with elastic easing
     const isShrinking =
       !this.isTapping &&
       this.shrinkTimerId === null &&
       this.currentScale > this.baseScale;
 
     if (this.isTapping) {
-      // Smooth increase animation to target scale
+      // Calculate progress towards target (0 to 1)
+      const progress = Math.min(
+        (this.currentScale - this.baseScale) /
+          (this.targetScale - this.baseScale),
+        1,
+      );
+
+      // Apply elastic easing
+      const easedProgress = this.elasticEaseOut(progress);
+
+      // Interpolate with elastic easing
       const scaleSpeed = 0.15;
       this.currentScale +=
         (this.targetScale - this.currentScale) * scaleSpeed * delta;
+
+      // Add elastic overshoot effect
+      if (progress < 1) {
+        const overshoot =
+          Math.sin(progress * Math.PI * 2) * 0.05 * (1 - progress);
+        this.currentScale += overshoot;
+      }
     } else if (isShrinking) {
       // Smooth decrease animation back to base
       const shrinkSpeed = 0.1;
@@ -258,7 +376,6 @@ class ClickerGame {
   }
 }
 
-// Start the game when DOM is ready
 document.addEventListener("DOMContentLoaded", () => {
   new ClickerGame();
 });
