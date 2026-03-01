@@ -215,20 +215,24 @@ class ClickerGame {
     this.ctaText.anchor.set(0.5);
     this.updateCTATextPosition();
 
-    //this.app.stage.addChild(this.ctaText);
-    this.root.addChild(this.ctaText);
+    this.app.stage.addChild(this.ctaText);
+    //this.root.addChild(this.ctaText);
   }
 
   updateCTATextPosition() {
-    this.ctaText.x = 0;
-    this.ctaText.y = -this.app.screen.height * 0.15;
+    // Anchor to top with 10% margin from top edge
+    const margin = this.app.screen.height * 0.1;
+    //this.ctaText.x = 0;
+    //this.ctaText.y = -this.app.screen.height * 0.5 + margin;
+    this.ctaText.x = this.app.screen.width * 0.5;
+    this.ctaText.y = margin;
   }
 
   createCounterText() {
     this.counterText = new PIXI.Text("Кликов: 0", {
       fontFamily: "Arial, sans-serif",
       fontSize: 36,
-      fill: 0x00ff00,
+      fill: 0xeeff00,
       align: "center",
       stroke: 0x000000,
       strokeThickness: 4,
@@ -237,8 +241,8 @@ class ClickerGame {
     this.counterText.anchor.set(0.5);
     this.updateCounterTextPosition();
 
-    //this.app.stage.addChild(this.counterText);
-    this.root.addChild(this.counterText);
+    this.app.stage.addChild(this.counterText);
+    //this.root.addChild(this.counterText);
 
     // Target scale for animation
     this.counterTargetScale = 1.0;
@@ -246,8 +250,12 @@ class ClickerGame {
   }
 
   updateCounterTextPosition() {
-    this.counterText.x = 0;
-    this.counterText.y = this.app.screen.height * 0.15;
+    // Anchor to bottom with 10% margin from bottom edge
+    const margin = this.app.screen.height * 0.1;
+    //this.counterText.x = 0;
+    //this.counterText.y = this.app.screen.height * 0.5 - margin;
+    this.counterText.x = this.app.screen.width * 0.5;
+    this.counterText.y = this.app.screen.height - margin;
   }
 
   setupEventListeners() {
@@ -316,10 +324,6 @@ class ClickerGame {
     this.updateTreePositions();
     this.updateCTATextPosition();
     this.updateCounterTextPosition();
-
-    // Update text positions relative to new screen size
-    this.ctaText.y = -this.app.screen.height * 0.35;
-    this.counterText.y = this.app.screen.height * 0.35;
   }
 
   gameLoop(time) {
@@ -400,7 +404,7 @@ class ClickerGame {
 
     // Counter text animation
     this.counterCurrentScale +=
-      (this.counterTargetScale - this.counterCurrentScale) * 0.2 * delta;
+      (this.counterTargetScale - this.counterCurrentScale) * 0.2 * time;
     this.counterText.scale.set(this.counterCurrentScale);
 
     // Reset target scale
